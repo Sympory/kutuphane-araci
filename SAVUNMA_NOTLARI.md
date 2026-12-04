@@ -31,3 +31,24 @@
   **C:** Test edilebilirlik: testte `main([...])` çağırıp dönen kodu kontrol edebilirim; program kapanmaz. Çıkışı yalnızca `__main__.py` yapar.
 - **S:** `__pycache__` neden depoda yok?
   **C:** Python'un derlediği ara dosyalar; her makinede yeniden üretilir, `.gitignore` ile dışarıda tuttum.
+
+---
+
+## Faz 1 — Model (`kutuphane/model.py`)
+
+**Karar 3:** Klasik sınıf yerine `@dataclass(frozen=True, slots=True)` seçtim.
+
+- `@dataclass`, sınıfta yazdığım alanlara (`uye_id: str` gibi) bakıp `__init__`, `__repr__` ve `__eq__` metotlarını otomatik yazar. Yani `Uye("U01", "Ayşe", ...)` çağrısı, elle yazacağım `self.uye_id = uye_id ...` kodunun aynısını çalıştırır.
+- `frozen=True`: nesne oluştuktan sonra alan değiştirilemez (`u.ad = "Can"` → `FrozenInstanceError`). Kayıtlar CSV'den okunan veridir; programın bir yerinde yanlışlıkla değişmesin istedim.
+- `slots=True`: nesneye sonradan yeni alan eklenemez ve bellekte daha az yer kaplar (nesnede `__dict__` olmaz). Alan adını yanlış yazmak (`u.addd`) hataya dönüşür. Python 3.10 ile geldi.
+- `iade_tarihi: date | None = None`: iade edilmemiş kitapta tarih yoktur; `None` bunu gösterir. Varsayılanı olan alan en sonda olmak zorunda (dataclass kuralı).
+- Metotlar küçük ve tek işli: `tam_ad()`, `etiket()`, `iade_edildi_mi()`, `gun_sayisi(bugun)`. `gun_sayisi` `bugun`'ü parametre alır, `date.today()` çağırmaz; testte istediğim tarihi verebilirim.
+- `__str__` yazmadım: ekrana basarken `tam_ad()`/`etiket()` kullanılıyor, kullanılmayan kod eklemedim.
+
+### Hocanın sorabileceği sorular
+- **S:** `frozen=True` ne sağlıyor?
+  **C:** Nesne değiştirilemez olur. Alan atamaya çalışılırsa `FrozenInstanceError` fırlar. Ayrıca eşit nesneler hashlenebilir, yani küme/sözlük anahtarı olarak kullanılabilir.
+- **S:** Dataclass ile elle `__init__` yazmanın farkı ne?
+  **C:** Sonuç aynı; dataclass `__init__`, `__repr__`, `__eq__`'yu benim yerime üretir. Elle yazsaydım üç sınıf için aynı atama satırlarını tekrar tekrar yazmam gerekirdi.
+- **S:** `iade_edildi_mi` neden `return self.iade_tarihi is not None`?
+  **C:** `None` kontrolü `is` ile yapılır, çünkü `None` tek bir nesnedir. İade tarihi varsa kitap iade edilmiştir.
