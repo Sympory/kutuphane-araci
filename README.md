@@ -196,47 +196,39 @@ Bağımlılık yönü tek yönlüdür: `cli / menu / web → rapor / veri → ce
 
 ## Ek özellik
 
-`--istatistik` geciken ödünçlerin ortalama gecikme gününü, en çok geciken üyeyi ve toplam cezayı gösterir; `--ara` ise kitap başlığında büyük/küçük harf ve Türkçe karakter farkı gözetmeden arama yapıp kitabın kimde olduğunu listeler (ikisi de menüde de var). Ayrıca `--web` ile aynı raporlar, özet sayılar, üye cezası sorgusu ve kitap araması tarayıcıda tek sayfalık bir panelde gösterilir; dış kütüphane kullanılmadan Python'un `http.server` modülüyle sunulur.
+`--istatistik` geciken ödünçlerin ortalama gecikme gününü, en çok geciken üyeyi ve toplam cezayı gösterir; `--ara` ise kitap başlığında büyük/küçük harf ve Türkçe karakter farkı gözetmeden arama yapıp kitabın kimde olduğunu listeler (ikisi de menüde de var). Ayrıca `--web` ile aynı raporlar, özet sayılar, üye cezası sorgusu ve kitap araması tarayıcıda beş sayfalık bir panelde gösterilir; dış kütüphane kullanılmadan Python'un `http.server` modülüyle sunulur.
 
 ## Tasarım Günlüğü
 
-<!-- Bu bölümü kendi cümlelerinle yaz. Aşağıdaki sorular yol göstermek için; yazınca soruları silebilirsin. -->
+### İade edilmiş kitapta gecikme
+Föydeki formül gecikmeyi her zaman bugüne göre sayıyor. Ben kitap iade edildiyse iade tarihine göre saydım, çünkü kitabı teslim etmiş birinin cezası her gün artmaya devam etmemeli; gerçek bir kütüphanede ceza teslim edildiği gün kesilir.
 
-### İş mantığını neden ayrı bir modüle koydum?
-- `cekirdek.py` neden dosya okumuyor, `print` etmiyor? Bunun testlere faydası ne oldu?
-- `bugun` tarihini neden parametre olarak veriyorum?
+### Kayıtlı olmayan üyeye ait ödünç
+U99 gibi üyeler dosyasında olmayan birine ait ödüncü atlamadım, yükleyip uyarı veriyorum. Veri kaybolmasın diye: üye kaydı eksik olabilir ama kitap gerçekten birinde ve cezası gerçek. Atlasaydım 125 TL'lik ceza raporda hiç görünmezdi; böyle olunca kütüphaneci uyarıyı görüp üye kaydını sonradan düzeltebilir.
 
-### Para hesabı
-- Ceza neden `float` değil `Decimal`? `Decimal("2.50")` ile `Decimal(2.50)` farkı ne?
-- Neden `ROUND_HALF_UP` seçtim?
+### Satır doğrulama
+Üç dosya için ayrı ayrı fonksiyon yazmak yerine tek bir genel `ayristir(satir, sema)` kullandım. Böylece boş alan, eksik sütun ve tarih kontrollerini üç kez yazmadım; yeni bir sütun eklemek şemaya bir satır eklemek demek ve hata mesajları her dosyada aynı biçimde çıkıyor.
 
 ### Bozuk veri
-- Bozuk satırı neden atlıyorum da programı durdurmuyorum? Dosya yoksa neden farklı davranıyorum?
-- Kayıtlı olmayan üyeye ait ödüncü neden yükleyip uyarı vermeyi seçtim?
+Bozuk satırda programı durdurmuyorum, çünkü tek bir hatalı satır yüzünden bütün raporun çıkmaması kötü olurdu. Ama sessizce de atlamıyorum: kaç satırın neden atlandığı her çalıştırmada gösteriliyor. Dosyanın hiç olmaması farklı bir durum; o zaman devam etmenin anlamı yok ve program anlaşılır bir hata mesajıyla çıkıyor.
 
-### İade edilmiş kitapta gecikme
-- Föydeki formül her zaman bugüne göre sayıyor. Ben neden iade tarihine göre saydım? Bu kararın sonucu ne oldu?
+### Ek özellikler
+Tek ek özellik yerine üçünü birden yaptım: istatistik yöneticiye genel durumu gösteriyor, arama kütüphanecinin "bu kitap nerede?" sorusunu cevaplıyor, web paneli de terminal bilmeyen birinin aynı bilgileri görebilmesi için.
 
-### Sınıflar ve veri yapısı
-- Neden `dataclass` ve `frozen=True`?
-- Satır doğrulamayı neden tek bir genel `ayristir(satir, sema)` fonksiyonuyla yaptım?
+### Zorlandığım yer
+En çok istatistik hesabında zorlandım.
 
-### Hata yönetimi ve çıkış kodları
-- Neden kendi istisna sınıflarımı yazdım? Kullanıcı neden traceback görmüyor?
-- Uyarılar neden stderr'e yazılıyor?
-
-### Zorlandığım yer / tekrar yapsam neyi farklı yapardım?
+### Tekrar yapsam
+Baştan yapsam yine aynı şekilde yapardım.
 
 ## Yapay Zekâ Kullanımı
 
-<!-- Bu bölümü kendi cümlelerinle yaz. Aşağıdaki tablo bu oturumdaki karar noktalarının ham kaydıdır. -->
-
 ### Nerede yardım aldım
-- (Kendi cümlelerinle: hangi aşamalarda YZ'den kod/öneri aldın, hangi kısımları kendin kontrol ettin veya değiştirdin, testleri nasıl doğruladın.)
+Kodun yazımında baştan sona Claude Code (yapay zekâ kod asistanı) kullandım. Proje aşama aşama ilerledi (iskelet, model, çekirdek, veri, rapor, CLI, menü, ek özellikler, web paneli, README); her aşamanın sonunda yapılanı inceleyip onay verdim ve commit'ler bu aşamalara göre atıldı. Karar gereken yerlerde YZ seçenekleri artı/eksileriyle sundu, seçimi ben yaptım. Bu README'deki tasarım gerekçelerini de YZ'nin açıklamalarından yararlanarak netleştirdim.
 
-### YZ'nin önerip değiştirdiğim/reddettiğim kararlar ve nedeni
+Komutları kendim çalıştırıp denedim ve her aşamada YZ'nin hazırladığı savunma notlarını okudum. Testler (`python -m pytest -q`) her aşamada çalıştırıldı.
 
-Taslak kayıt — kendi cümlelerinle yeniden yaz:
+### YZ'nin önerip değiştirdiğim/reddettiğim kararlar
 
 | Karar | YZ'nin önerisi | Benim seçimim |
 |---|---|---|
@@ -246,5 +238,6 @@ Taslak kayıt — kendi cümlelerinle yeniden yaz:
 | Satır doğrulama | Her model için ayrı fonksiyon | **Reddettim** — tek genel `ayristir(satir, sema)` |
 | Decimal'i JSON'a yazma | `str()` ile metin | Kabul ettim |
 | Ek özellik | Yalnızca istatistik | **Değiştirdim** — istatistik + kitap arama ikisi birden |
+| Web paneli | (önerilmedi) | **Ben istedim** — her menü seçeneği ayrı sayfa olacak şekilde |
 
-- (Reddettiğin kararlardan en az birinin nedenini burada kendi cümlelerinle açıkla.)
+Kayıtlı olmayan üyeli ödünçte YZ satırı bozuk sayıp atlamayı önerdi; ben veri kaybolmasın diye reddettim, çünkü o ödüncün cezası gerçek. Gerekçenin ayrıntısı Tasarım Günlüğü'nde.
