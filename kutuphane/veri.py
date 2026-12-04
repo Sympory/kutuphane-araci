@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Generic, TypeVar
 
 from kutuphane.hatalar import BaslikHatasi, VeriDosyasiBulunamadi
-from kutuphane.model import Kitap, Odunc, Uye
+from kutuphane.model import Kitap, Kutuphane, Odunc, Uye
 
 T = TypeVar("T")
 Sema = dict[str, Callable[[str], object]]
@@ -77,17 +77,6 @@ class YuklemeSonucu(Generic[T]):
     def atlanan(self) -> int:
         """Atlanan satır sayısı (her atlanan satırın bir nedeni vardır)."""
         return len(self.atlama_nedenleri)
-
-
-@dataclass
-class Kutuphane:
-    """Üç CSV dosyasından yüklenen bütün veri ve yükleme sırasındaki sorunlar."""
-
-    uyeler: dict[str, Uye]
-    kitaplar: dict[str, Kitap]
-    oduncler: list[Odunc]
-    atlananlar: dict[str, list[str]]  # dosya adı → atlanan satırların nedenleri
-    uyarilar: list[str]  # Karar 2-b: yüklenen ama sahibi bulunamayan ödünçler
 
 
 def ayristir(satir: dict[str | None, str | None], sema: Sema) -> dict[str, object]:

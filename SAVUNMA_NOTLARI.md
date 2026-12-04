@@ -8,6 +8,7 @@
 | 1 — iade edilmiş kitapta gecikme | (b) iade tarihine göre | (b) iade tarihine göre | Teslim edilmiş kitabın cezası her gün artmamalı |
 | 2 — kayıtlı olmayan üye/kitap ID'li ödünç | (a) bozuk sayıp atla | **(b) yükle + uyarı** ⟵ öneriyi reddettim | Gerekçeni kendi cümlenle yaz (örn. veri kaybolmasın, kütüphaneci üye kaydını sonradan düzeltebilir) |
 | 4 — satır doğrulama | (a) her model için ayrı fonksiyon | **(b) genel `ayristir(satir, sema)`** ⟵ öneriyi reddettim | Gerekçeni kendi cümlenle yaz (örn. üç kez aynı kontrol kodu yazılmasın, yeni sütun = şemaya bir satır) |
+| 5 — Decimal'i JSON'a yazma | (a) `str()` ile string | (a) `str()` ile string | Ek sınıf yok, ne yapıldığı satırda açıkça görünüyor |
 
 ## Faz 0 — İskelet
 
@@ -117,3 +118,24 @@
   **C:** Satır hatası yerel bir sorun, dosya yokluğu ise bütün veriyi etkiler; devam etmenin anlamı yok. Bu yüzden özel istisna fırlatıp CLI'de anlaşılır mesajla çıkıyorum.
 - **S:** `**alanlar` ne yapıyor?
   **C:** Sözlüğü fonksiyona isimli argüman olarak açar: `{"ad": "Ayşe"}` → `ad="Ayşe"`.
+
+---
+
+## Faz 4 — Rapor (`kutuphane/rapor.py`)
+
+- **Ekrana yazmaz, metin döndürür.** `print` CLI'nin ve menünün işi. Böylece raporu testte string olarak kontrol edebiliyorum ve aynı metni hem CLI hem menü kullanabiliyor.
+- **Hesap yapmaz:** ceza ve gecikmeyi `cekirdek` fonksiyonlarından alır. Bağımlılık yönü: `rapor → cekirdek → model`.
+- **`GecikenSatir` dataclass'ı:** bir geciken ödüncün rapor için gereken her şeyi (üye adı, kitap adı, gecikme, ceza). `geciken_satirlari` bu listeyi bir kez kurar; metin rapor da JSON rapor da bunu kullanır → iki rapor birbiriyle tutarsız olamaz.
+- **Sıralama:** `sort(key=lambda satir: satir.gecikme, reverse=True)` → en çok geciken üstte. `key`, sıralamada neye bakılacağını söyleyen küçük fonksiyon.
+- **Karar 5-a:** JSON sözlüğü kurulurken `str(satir.ceza)` → `"47.50"`. Float'a çevirmiyorum çünkü float kuruşu bozabilir ve `40.0` gibi sondaki sıfırı kaybeder.
+- **`json_yaz`:** `ensure_ascii=False` → "Çalıkuşu" dosyada okunur kalır (`Ç` olmaz); `indent=2` → insan okuyabilir girinti; `encoding="utf-8"`.
+- **`Kutuphane` sınıfını `model.py`'ye taşıdım:** rapor da bu sınıfı kullanıyor; `veri.py`'de kalsaydı rapor veri katmanına (yan katmana) bağımlı olurdu. `uye_adi`/`kitap_adi` metotları kayıtsız üye için "(kayıtsız üye U99)" döndürür (Karar 2-b'nin sonucu).
+- **f-string hizalama:** `{ad:<22}` sola yaslı 22 karakter, `{ceza:>8}` sağa yaslı 8 karakter → tablo görünümü.
+
+### Hocanın sorabileceği sorular
+- **S:** Decimal'i JSON'a neden float olarak yazmıyorsun?
+  **C:** `json` modülü Decimal'i tanımaz; float'a çevirirsem hassasiyet riski olur ve `40.00` → `40.0` olur. String olarak `"40.00"` tam değeri korur, okuyan taraf tekrar `Decimal("40.00")` yapabilir.
+- **S:** `sum(cezalar.values(), Decimal("0.00"))` neden ikinci argüman var?
+  **C:** `sum` varsayılan olarak `0` (int) ile başlar; liste boşsa sonuç `0` olur, `0.00` değil. Başlangıcı `Decimal("0.00")` verince sonuç her zaman iki ondalıklı Decimal.
+- **S:** `metin_rapor` neden `print` etmiyor?
+  **C:** Katman kuralı: rapor sadece üretir. Ekrana mı, dosyaya mı, teste mi gideceğine çağıran karar verir.

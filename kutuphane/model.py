@@ -57,3 +57,28 @@ class Odunc:
     def gun_sayisi(self, bugun: date) -> int:
         """Alış tarihinden verilen güne kadar geçen gün sayısını döndürür."""
         return (bugun - self.alis_tarihi).days
+
+
+@dataclass(frozen=True, slots=True)
+class Kutuphane:
+    """CSV dosyalarından yüklenen bütün veri ve yükleme sırasındaki sorunlar."""
+
+    uyeler: dict[str, Uye]
+    kitaplar: dict[str, Kitap]
+    oduncler: list[Odunc]
+    atlananlar: dict[str, list[str]]  # dosya adı → atlanan satırların nedenleri
+    uyarilar: list[str]  # Karar 2-b: yüklenen ama sahibi bulunamayan ödünçler
+
+    def uye_adi(self, uye_id: str) -> str:
+        """Üyenin tam adını, kayıtlı değilse bunu belirten bir metni döndürür."""
+        uye = self.uyeler.get(uye_id)
+        if uye is None:
+            return f"(kayıtsız üye {uye_id})"
+        return uye.tam_ad()
+
+    def kitap_adi(self, kitap_id: str) -> str:
+        """Kitabın etiketini, kayıtlı değilse bunu belirten bir metni döndürür."""
+        kitap = self.kitaplar.get(kitap_id)
+        if kitap is None:
+            return f"(kayıtsız kitap {kitap_id})"
+        return kitap.etiket()
