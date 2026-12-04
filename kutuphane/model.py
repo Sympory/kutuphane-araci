@@ -69,6 +69,10 @@ class Kutuphane:
     atlananlar: dict[str, list[str]]  # dosya adı → atlanan satırların nedenleri
     uyarilar: list[str]  # Karar 2-b: yüklenen ama sahibi bulunamayan ödünçler
 
+    def uye_biliniyor_mu(self, uye_id: str) -> bool:
+        """Üye kayıtlıysa veya (Karar 2-b gereği) bir ödünçte geçiyorsa True döndürür."""
+        return uye_id in self.uyeler or any(o.uye_id == uye_id for o in self.oduncler)
+
     def uye_adi(self, uye_id: str) -> str:
         """Üyenin tam adını, kayıtlı değilse bunu belirten bir metni döndürür."""
         uye = self.uyeler.get(uye_id)

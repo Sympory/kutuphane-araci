@@ -10,6 +10,7 @@ from datetime import date
 from pathlib import Path
 
 from kutuphane.hatalar import KutuphaneHatasi
+from kutuphane.menu import menu_calistir
 from kutuphane.model import Kutuphane
 from kutuphane.rapor import (
     arama_metni,
@@ -76,8 +77,7 @@ def yukleme_uyarilarini_yaz(kutuphane: Kutuphane) -> None:
 
 def uye_cezasi_komutu(kutuphane: Kutuphane, uye_id: str, bugun: date) -> int:
     """--ceza komutu: üye hiç bilinmiyorsa hata verir, yoksa toplam cezasını yazar."""
-    oduncu_var = any(odunc.uye_id == uye_id for odunc in kutuphane.oduncler)
-    if uye_id not in kutuphane.uyeler and not oduncu_var:
+    if not kutuphane.uye_biliniyor_mu(uye_id):
         print(f"Hata: '{uye_id}' adlı bir üye bulunamadı.", file=sys.stderr)
         return 1
     print(uye_ceza_metni(kutuphane, uye_id, bugun))
@@ -105,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         elif argumanlar.ara is not None:
             print(arama_metni(kutuphane, argumanlar.ara, bugun))
         else:
-            parser_olustur().print_help()  # Faz 6'da burada menü açılacak
+            return menu_calistir(kutuphane, bugun)
     except (KutuphaneHatasi, ValueError) as hata:
         # ValueError örneği: --bugun, bir ödüncün alış tarihinden önce verilirse.
         print(f"Hata: {hata}", file=sys.stderr)

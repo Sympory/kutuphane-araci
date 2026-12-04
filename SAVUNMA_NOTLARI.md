@@ -9,6 +9,8 @@
 | 2 — kayıtlı olmayan üye/kitap ID'li ödünç | (a) bozuk sayıp atla | **(b) yükle + uyarı** ⟵ öneriyi reddettim | Gerekçeni kendi cümlenle yaz (örn. veri kaybolmasın, kütüphaneci üye kaydını sonradan düzeltebilir) |
 | 4 — satır doğrulama | (a) her model için ayrı fonksiyon | **(b) genel `ayristir(satir, sema)`** ⟵ öneriyi reddettim | Gerekçeni kendi cümlenle yaz (örn. üç kez aynı kontrol kodu yazılmasın, yeni sütun = şemaya bir satır) |
 | 5 — Decimal'i JSON'a yazma | (a) `str()` ile string | (a) `str()` ile string | Ek sınıf yok, ne yapıldığı satırda açıkça görünüyor |
+| 6 — ek özellik | (a) istatistik | **ikisi birden** (istatistik + kitap arama) | Gerekçeni kendi cümlenle yaz |
+| — (YZ'nin kendi fark ettiği) | Örnek veride aynı kitap aynı anda iki üyede görünüyordu | Kitap numaraları düzeltildi | Veri gerçekçi olsun; tutarlar değişmedi |
 
 ## Faz 0 — İskelet
 
@@ -162,3 +164,42 @@
   **C:** Gruptaki seçeneklerden en fazla birinin verilmesine izin verir. `--gecikenler --ceza U01` → argparse hata mesajı ve kod 2.
 - **S:** `except` bloğunda neden `Exception` değil de belirli hatalar?
   **C:** Sadece beklediğim, kullanıcıya anlatabileceğim hataları yakalıyorum. Kodumdaki gerçek bir hatayı (bug) `Exception` ile yutsaydım gizlenirdi.
+
+---
+
+## Faz 7 — Ek özellikler: istatistik ve kitap arama
+
+### İstatistik (`cekirdek.istatistik`, `--istatistik`)
+- `Istatistik` dataclass'ı: geciken sayısı, ortalama gecikme (Decimal), en çok geciken üye, toplam ceza.
+- **Boş liste:** hiç geciken yoksa erken `return` ile sıfır özet; yoksa ortalamada sıfıra bölme (`ZeroDivisionError`) olurdu. Testte iki durum: hiç ödünç yok / ödünç var ama gecikmemiş.
+- **Ortalama Decimal ile:** `Decimal(toplam_gun) / len(...)` sonra `quantize` → `26.22`. Float kullanmadım.
+- **En çok geciken:** `uye_gunleri` sözlüğünde üye başına toplam gecikme günü; `max(sozluk, key=lambda u: sozluk[u])` en büyük değerli anahtarı verir. `dict.get(uye_id, 0)` anahtar yoksa 0 döndürür.
+
+### Kitap arama (`cekirdek.kitap_ara`, `--ara METIN`)
+- `arama_icin_sadelestir`: büyük/küçük harf ve Türkçe karakter farkını yok eder ("Kürk" → "kurk"). Böylece "KURK", "kürk", "kurk" aynı sonucu verir.
+- **İ sorunu:** Python'da `"İ".lower()` → `"i̇"` (i + görünmez nokta, 2 karakter). Bu yüzden önce `İ`→`i`, `I`→`ı` elle çevriliyor, sonra `lower()`.
+- `str.maketrans("çğıöşü", "cgiosu")` + `translate`: harf harf çeviri tablosu.
+- Sonuçta her kitabın kimde olduğu: `iade_edilmemis_oduncler` boşsa "rafta". Burada `Odunc.gun_sayisi(bugun)` kullanılıyor (Faz 1'de yazılan metot).
+
+### Hocanın sorabileceği sorular
+- **S:** Hiç geciken yoksa istatistik ne döndürüyor, neden?
+  **C:** Sıfır değerli `Istatistik`, en çok geciken `None`. Ortalama için `len` ile bölüyorum; liste boşken bölmek `ZeroDivisionError` verirdi.
+- **S:** Aramada neden sadece `lower()` yetmiyor?
+  **C:** Türkçede İ/ı harfleri İngilizce kurala uymuyor; `lower()` "İ"yi bozuk iki karaktere çeviriyor ve "I"yı "ı" yerine "i" yapıyor. Ayrıca kullanıcı "ü" yerine "u" yazabilir.
+
+---
+
+## Faz 6 — Menü (`kutuphane/menu.py`, `tests/test_menu.py`)
+
+- **`while True` döngüsü:** menüyü göster → `input` → seçime göre işlem → başa dön. Tek çıkış `0` (veya Ctrl+C / girdi sonu).
+- **Seçimi metin olarak karşılaştırıyorum** (`secim == "1"`): `int()` çevirmediğim için harf girilse de `ValueError` olmaz; tanınmayan her şey `else` dalına düşüp "Geçersiz seçim" yazar ve döngü devam eder.
+- **`KeyboardInterrupt` (Ctrl+C) ve `EOFError` (Ctrl+Z/Ctrl+D, girdi bitti)** yakalanıp "Çıkılıyor." ile kod 0 dönülür; traceback görünmez.
+- **İş mantığı yok:** her seçenek `rapor`/`cekirdek` fonksiyonunu çağırıp sonucu `print` eder. CLI'deki `--ceza` ile aynı kontrolü kullansın diye "üye biliniyor mu" kuralını `Kutuphane.uye_biliniyor_mu` metoduna taşıdım (tek yerde).
+- `.strip().upper()`: "u01 " yazılsa da "U01" aranır. `input(...).strip() or "rapor.json"`: boş bırakılırsa varsayılan dosya adı.
+- **Test:** `monkeypatch.setattr("builtins.input", sahte_input)` ile `input` yerine hazır cevap listesi veriyorum; cevaplar bitince `EOFError` fırlatarak gerçek klavyenin kapanmasını taklit ediyor.
+
+### Hocanın sorabileceği sorular
+- **S:** Kullanıcı "abc" yazarsa ne olur?
+  **C:** Hiçbir `if/elif` ile eşleşmez, `else` "Geçersiz seçim" yazar, `while True` başa döner ve menü tekrar gösterilir.
+- **S:** Menüyü nasıl test ettin, klavye yokken?
+  **C:** `monkeypatch` ile `input` fonksiyonunu test süresince kendi fonksiyonumla değiştirdim; sırayla "x", "9", "2", "u01", "0" cevaplarını veriyor. `capsys` ile ekrana yazılanı kontrol ettim.
