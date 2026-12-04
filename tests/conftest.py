@@ -14,6 +14,7 @@ def csv_yaz(tmp_path: Path) -> Callable[[str, list[str]], Path]:
     """Geçici klasöre satırlardan bir CSV dosyası yazan yardımcı fonksiyon döndürür."""
 
     def yaz(ad: str, satirlar: list[str]) -> Path:
+        """Satırları alt alta yazıp oluşan dosyanın yolunu döndürür."""
         yol = tmp_path / ad
         yol.write_text("\n".join(satirlar) + "\n", encoding="utf-8")
         return yol

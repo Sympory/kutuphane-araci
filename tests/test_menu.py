@@ -24,6 +24,7 @@ def cevaplari_ver(monkeypatch: pytest.MonkeyPatch, cevaplar: list[str]) -> None:
     akis: Iterator[str] = iter(cevaplar)
 
     def sahte_input(_soru: str = "") -> str:
+        """Gerçek input() yerine sıradaki hazır cevabı döndürür."""
         try:
             return next(akis)
         except StopIteration:
