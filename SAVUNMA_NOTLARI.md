@@ -194,7 +194,9 @@
 - **Dış bağımlılık yok:** Python'un kendi `http.server` modülü. `ThreadingHTTPServer` her isteği ayrı iş parçacığında karşılar.
 - **Yalnızca `127.0.0.1`:** sunucu sadece bu bilgisayardan açılabilir; ağdaki başkaları erişemez.
 - **Arayüz katmanı:** menü gibi; hesap yapmaz, `cekirdek`/`rapor` fonksiyonlarını çağırıp HTML'e döker. `sayfa(...)` saf fonksiyon → HTML metnini döndürür, testte doğrudan kontrol ediliyor.
-- **`IstekIsleyici.do_GET`:** adrese bakar → `/` sayfa, `/base.css` stil, `/rapor.json` JSON, diğerleri 404. Formlar `GET` ile gönderilir: `/?uye=U01&ara=kurk`; `parse_qs` bu sorguyu sözlüğe çevirir.
+- **Beş sayfa, tek iskelet:** `iskelet(...)` sol menü + üst başlık + içerik çerçevesini kurar; her sayfa fonksiyonu (`genel_bakis_sayfasi`, `gecikenler_sayfasi`, `uye_sayfasi`, `ara_sayfasi`, `yukleme_sayfasi`) sadece kendi içeriğini üretip iskelete verir. Böylece menü HTML'i beş kez tekrar yazılmadı.
+- **`SAYFALAR` sözlüğü:** adres → sayfa fonksiyonu (`"/uye": uye_sayfasi`). Fonksiyonlar sözlüğe değer olarak konabiliyor; hepsi aynı imzaya sahip `(kutuphane, bugun, sorgu)`. Yeni sayfa = sözlüğe bir satır + `MENU`'ye bir satır. Bazı sayfalar `sorgu`yu kullanmıyor ama imza aynı kalsın diye parametre var.
+- **`IstekIsleyici.do_GET`:** adres `SAYFALAR`'da varsa o fonksiyonu çağırır; `/base.css` stil, `/rapor.json` JSON, diğerleri 404. Formlar `GET` ile gönderilir: `/uye?uye=U01`; `parse_qs` bu sorguyu sözlüğe çevirir.
 - **`partial(IstekIsleyici, kutuphane, bugun)`:** sunucu her istek için işleyici sınıfından nesne oluşturur ama `kutuphane`'yi bilmez. `partial` ilk iki argümanı önceden doldurur. `BaseHTTPRequestHandler` isteği kendi `__init__`'inde işlediği için `self.kutuphane` atamasını `super().__init__`'ten ÖNCE yapıyorum.
 - **`html.escape`:** kullanıcının forma yazdığı her şey kaçışlanır; `<script>` yazılırsa sayfada kod olarak çalışmaz (XSS önlemi). Testi var.
 - **Tasarım:** Sympory UI (`static/base.css`); açık/koyu tema, mobil uyumlu. Tutarlar Türkçe yazımla (`242,50 TL`) — yalnızca gösterimde; hesap yine Decimal.

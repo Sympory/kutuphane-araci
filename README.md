@@ -1,6 +1,8 @@
 # Kütüphane Yönetim Aracı
 
-Üye, kitap ve ödünç kayıtlarını CSV dosyalarından okuyup gecikme günlerini ve ceza tutarlarını (TL) hesaplayan bir konsol uygulaması. Hem etkileşimli menüyle hem de komut satırı argümanlarıyla kullanılır; metin ve JSON rapor üretir. Bozuk CSV satırları programı durdurmaz, atlanır ve sayılır.
+Üye, kitap ve ödünç kayıtlarını CSV dosyalarından okuyup gecikme günlerini ve ceza tutarlarını (TL) hesaplayan bir konsol uygulaması. Hem etkileşimli menüyle hem de komut satırı argümanlarıyla kullanılır; metin ve JSON rapor üretir. Bozuk CSV satırları programı durdurmaz, atlanır ve sayılır. Ek olarak aynı bilgileri tarayıcıda gösteren beş sayfalık bir web paneli vardır ([aşağıda ekran görüntüleriyle](#web-paneli)).
+
+![Web paneli — Genel Bakış](docs/ekran/1-genel-bakis.png)
 
 **Ceza kuralı:** ödünç süresi 14 gün; aşan her gün için 2,50 TL. Hesap `Decimal` ile yapılır ve kuruşa yuvarlanır. İade edilmiş kitapta gecikme iade tarihine kadar sayılır (bkz. Tasarım Günlüğü).
 
@@ -74,7 +76,90 @@ kitaplar.csv: kitap_id,baslik,yazar,yil
 odunc.csv:    odunc_id,uye_id,kitap_id,alis_tarihi,iade_tarihi
 ```
 
-Tarihler `YYYY-AA-GG` biçimindedir; `iade_tarihi` boşsa kitap hâlâ üyededir. `veri/odunc.csv` içinde bilerek bırakılmış 4 bozuk satır (geçersiz tarih, boş alan, eksik sütun, iade tarihi alıştan önce) ve kayıtlı olmayan bir üyeye (U99) ait 1 ödünç vardır.
+Tarihler `YYYY-AA-GG` biçimindedir; `iade_tarihi` boşsa kitap hâlâ üyededir. Örnek veride 6 üye, 12 kitap (ikisi hiç ödünç alınmamış, rafta) ve 20 ödünç satırı vardır. `veri/odunc.csv` içinde bilerek bırakılmış 4 bozuk satır (geçersiz tarih, boş alan, eksik sütun, iade tarihi alıştan önce) ve kayıtlı olmayan bir üyeye (U99) ait 1 ödünç vardır.
+
+## Web paneli
+
+```
+python -m kutuphane --web --bugun 2026-12-04
+```
+
+Komut çalışınca terminalde `Web arayüzü: http://127.0.0.1:8000` yazar; bu adres tarayıcıda açılır. Sunucu yalnızca bu bilgisayardan erişilebilir (`127.0.0.1`) ve `Ctrl+C` ile durdurulur. Port doluysa `--port 8080` gibi başka bir port verilebilir.
+
+Panel ek bir kütüphane kullanmaz: Python'un kendi `http.server` modülüyle çalışır (`kutuphane/web.py`). Menü gibi bir **arayüz katmanıdır**; hiçbir hesabı kendisi yapmaz, konsol komutlarının kullandığı aynı `cekirdek` ve `rapor` fonksiyonlarını çağırıp sonucu HTML olarak gösterir. Bu yüzden web'de görülen her sayı konsoldaki sayıyla birebir aynıdır. Para tutarları ekranda Türkçe yazımla gösterilir (`242,50 TL`), hesap yine `Decimal` ile yapılır.
+
+Her sayfanın solunda aynı menü vardır; açık olan sayfa menüde vurgulanır. Sol alttaki **Tema** düğmesi açık/koyu tema arasında geçiş yapar, sağ üstteki **JSON rapor indir** düğmesi `--json` komutunun ürettiği raporun aynısını indirir. Sayfa dar ekranda (telefon) tek sütuna geçer, menü ☰ düğmesiyle açılır.
+
+| Sayfa | Adres | Konsoldaki karşılığı |
+|---|---|---|
+| Genel Bakış | `/` | `--istatistik` + `--gecikenler`'in üye toplamları |
+| Geciken ödünçler | `/gecikenler` | `--gecikenler` |
+| Üye cezası | `/uye?uye=U01` | `--ceza U01` |
+| Kitap ara | `/ara?ara=kurk` | `--ara kurk` |
+| Veri yükleme | `/yukleme` | her çalıştırmada stderr'e yazılan uyarılar |
+| (dosya) | `/rapor.json` | `--json rapor.json` |
+
+### 1. Genel Bakış (`/`)
+
+![Genel Bakış](docs/ekran/1-genel-bakis.png)
+
+Panelin açılış sayfası; kütüphanenin durumunu tek bakışta özetler.
+
+- **Uyarı bandı (turuncu):** CSV'den okunurken atlanan bozuk satır sayısı ve uyarıyla yüklenen kayıt sayısı. "Ayrıntı →" bağlantısı Veri yükleme sayfasına gider. Sorun yoksa band hiç görünmez.
+- **Dört özet kart** (ek özellik olan istatistik, `cekirdek.istatistik` fonksiyonu):
+  - *Geciken ödünç:* 14 günü aşan ödünç sayısı (örnekte 9). Geciken varsa kartın üst çizgisi kırmızıdır.
+  - *Ortalama gecikme:* geciken ödünç başına ortalama gecikme günü, `Decimal` ile hesaplanıp kuruş gibi iki basamağa yuvarlanır (26,22).
+  - *Toplam ceza:* bütün gecikmelerin toplam cezası (590,00 TL).
+  - *En çok geciken:* toplam gecikme günü en fazla olan üye (Emre Çelik).
+- **Üye bazında toplam ceza tablosu:** cezası olan her üye, en yüksek cezadan başlayarak. Bir satıra tıklayınca o üyenin Üye cezası sayfası açılır. Kayıtlı olmayan U99, adı bilinmediği için "(kayıtsız üye U99)" ve "?" avatarıyla gösterilir.
+
+### 2. Geciken ödünçler (`/gecikenler`)
+
+![Geciken ödünçler](docs/ekran/2-gecikenler.png)
+
+Ceza doğuran bütün ödünçlerin listesi; en çok gecikenden en aza doğru sıralıdır (`rapor.geciken_satirlari`).
+
+- **Sütunlar:** üye (ad, üye ID'si ve ödünç ID'si), kitap, alış tarihi, durum, gecikme günü, ceza.
+- **Durum rozeti:** *Üyede* (kırmızı) kitap hâlâ iade edilmemiş, cezası her gün 2,50 TL artıyor demektir. *İade edildi* (gri) kitap geç teslim edilmiş, cezası iade tarihinde sabitlenmiştir.
+- **İade kuralı:** iade edilmiş kitapta gecikme bugüne değil iade tarihine kadar sayılır. Örneğin Ayşe Yılmaz'ın *Tutunamayanlar* kitabı 27 günde iade edilmiş: 27 − 14 = 13 gün → 32,50 TL ve bu tutar artık değişmez.
+- Tam 14 günde olan ödünçler (sınır) bu listede yer almaz; gecikme 15. günde başlar.
+- Hiç geciken yoksa tablo yerine "Geciken ödünç yok" mesajı görünür.
+
+### 3. Üye cezası (`/uye`)
+
+![Üye cezası](docs/ekran/3-uye-cezasi.png)
+
+Bir üyenin bütün ödünçlerindeki cezaların toplamını sorgular (`cekirdek.uye_toplam_ceza`).
+
+- **Sorgu kutusu:** üye ID'si yazılıp *Sorgula*'ya basılır. Küçük harf de kabul edilir (`u01` → `U01`). Sonuç büyük puntoyla gösterilir; yanındaki rozet *Ceza var* (kırmızı) ya da *Ceza yok* (yeşil) der.
+- Var olmayan bir ID (örn. `U98`) girilirse turuncu kutuda "U98 adlı bir üye bulunamadı" yazar; sayfa bozulmaz.
+- **Bütün üyeler tablosu:** her üyenin e-postası, ID'si, toplam ödünç sayısı, şu an elinde kaç kitap olduğu ve toplam cezası. Satıra tıklamak o üyeyi sorgular, yani ID'yi ezbere bilmek gerekmez.
+- Listenin sonunda kayıtlı olmayan U99 da görünür: üyeler dosyasında yok ama ödünç kaydı var. Bu kayıt silinmek yerine uyarıyla yüklenir (bkz. Tasarım Günlüğü), bu yüzden cezası da hesaplanır.
+
+### 4. Kitap ara (`/ara`)
+
+![Kitap ara — bütün kitaplar](docs/ekran/4-kitap-ara.png)
+
+Kitapların rafta mı yoksa hangi üyede mi olduğunu gösterir (ek özellik, `cekirdek.kitap_ara`).
+
+- Arama yapılmadığında **bütün kitaplar** listelenir.
+- **Durum rozeti:** *Rafta* (yeşil) kitap şu an kimsede değil. Turuncu rozet kitabın hangi üyede olduğunu ve kaç gündür onda kaldığını yazar (örn. "Ayşe Yılmaz · 45 gündür").
+- **Arama** kitap başlığında yapılır; büyük/küçük harf ve Türkçe karakter farkı gözetilmez. `KURK`, `kürk` ve `kurk` aynı sonucu verir; `ince` yazınca *İnce Memed* bulunur:
+
+![Kitap ara — "KURK" araması](docs/ekran/5-kitap-ara-sonuc.png)
+
+- Eşleşen kitap yoksa "Eşleşen kitap yok" mesajı görünür.
+
+### 5. Veri yükleme (`/yukleme`)
+
+![Veri yükleme](docs/ekran/6-veri-yukleme.png)
+
+CSV dosyaları okunurken ne olduğunu gösterir (`veri.verileri_yukle`).
+
+- **Dosyalar tablosu:** üç CSV dosyasının her birinden kaç kayıt okunduğu ve kaç satırın atlandığı. Sorunsuz dosya yeşil, satır atlanan dosya turuncu rozetle gösterilir.
+- **Atlanan satırlar ve uyarılar:** her bozuk satırın dosyası, satır numarası ve nedeni. Kırmızı noktalı satırlar atlanmıştır; turuncu noktalı satır (U99) atlanmamış, uyarıyla yüklenmiştir.
+- Satır numaraları dosyadaki gerçek satırdır (1. satır başlık olduğu için ilk veri satırı 2'dir); dosyayı açıp hatalı satırı doğrudan bulmak mümkündür.
+- Konsol komutlarında aynı bilgi her çalıştırmada `stderr`'e tek satırlık uyarı olarak yazılır.
 
 ## Klasör yapısı ve katmanlar
 

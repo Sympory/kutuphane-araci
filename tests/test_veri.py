@@ -95,7 +95,7 @@ def test_ornek_veri_yuklenir() -> None:
     """Depodaki örnek veri: 4 bozuk satır atlanır, U99 ödüncü uyarıyla yüklenir."""
     kutuphane = verileri_yukle(Path(__file__).parent.parent / "veri")
     assert len(kutuphane.uyeler) == 6
-    assert len(kutuphane.kitaplar) == 10
+    assert len(kutuphane.kitaplar) == 12
     assert len(kutuphane.oduncler) == 16
     assert len(kutuphane.atlananlar["odunc.csv"]) == 4
     assert len(kutuphane.uyarilar) == 1
