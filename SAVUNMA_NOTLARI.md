@@ -139,3 +139,26 @@
   **C:** `sum` varsayılan olarak `0` (int) ile başlar; liste boşsa sonuç `0` olur, `0.00` değil. Başlangıcı `Decimal("0.00")` verince sonuç her zaman iki ondalıklı Decimal.
 - **S:** `metin_rapor` neden `print` etmiyor?
   **C:** Katman kuralı: rapor sadece üretir. Ekrana mı, dosyaya mı, teste mi gideceğine çağıran karar verir.
+
+---
+
+## Faz 5 — CLI (`kutuphane/cli.py`, `tests/test_cli.py`)
+
+- **`parser_olustur`:** argümanları tanımlar. `--gecikenler`, `--ceza`, `--json` bir `add_mutually_exclusive_group` içinde → ikisi birden verilirse argparse hata verir. Hiçbiri verilmezse menü (Faz 6).
+- **`type=Path`, `type=tarih_argumani`:** argparse metni bu fonksiyonlardan geçirir. `tarih_argumani` hatada `ArgumentTypeError` fırlatır; argparse bunu "geçersiz tarih" mesajı + kod 2'ye çevirir.
+- **`bugun = argumanlar.bugun or date.today()`:** `date.today()`'in çağrıldığı tek yer. `--bugun` verilmediyse değer `None` olur, `or` gerçek bugünü seçer. Demo ve testlerde `--bugun 2026-12-04` ile sonuç sabit kalır.
+- **Hata yakalama:** `KutuphaneHatasi` ve `ValueError` → "Hata: ..." mesajı stderr'e, kod 1. `OSError` (JSON yazılamazsa) → kod 1. Kullanıcı traceback görmez.
+- **Uyarılar stderr'e:** "odunc.csv içinde 4 bozuk satır atlandı" ve U99 uyarısı. stdout'a sadece asıl çıktı gider; böylece `> dosya.txt` ile yönlendirilen raporda uyarılar karışmaz.
+- **`--ceza` kuralı:** üye ne `uyeler`'de ne de herhangi bir ödünçte geçiyorsa (U98) → hata, kod 1. U99 kayıtsız ama ödüncü var → cezası gösterilir (Karar 2-b ile tutarlı).
+- **`main(argv)`:** `argv=None` ise argparse `sys.argv`'yi okur; testte listeyi kendim veririm. `capsys` fixture'ı ekrana yazılanı yakalar.
+
+### Çıkış kodları
+- **0** = başarılı, **1** = veri/işlem hatası (dosya yok, başlık hatalı, üye yok, tarih tutarsız), **2** = komut satırı yanlış yazılmış (argparse'ın standart kodu). İşletim sistemi ve betikler bu sayıya bakarak programın başarılı olup olmadığını anlar (PowerShell'de `$LASTEXITCODE`).
+
+### Hocanın sorabileceği sorular
+- **S:** Uyarıları neden `print(..., file=sys.stderr)` ile yazıyorsun?
+  **C:** stdout asıl çıktı, stderr hata/uyarı kanalı. Kullanıcı raporu dosyaya yönlendirirse uyarılar dosyaya karışmaz ama ekranda görünür.
+- **S:** `mutually_exclusive_group` ne işe yarıyor?
+  **C:** Gruptaki seçeneklerden en fazla birinin verilmesine izin verir. `--gecikenler --ceza U01` → argparse hata mesajı ve kod 2.
+- **S:** `except` bloğunda neden `Exception` değil de belirli hatalar?
+  **C:** Sadece beklediğim, kullanıcıya anlatabileceğim hataları yakalıyorum. Kodumdaki gerçek bir hatayı (bug) `Exception` ile yutsaydım gizlenirdi.
