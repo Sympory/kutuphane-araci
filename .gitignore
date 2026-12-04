@@ -1,0 +1,15 @@
+# Python önbellekleri
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Sanal ortamlar
+.venv/
+venv/
+
+# Programın ürettiği raporlar
+rapor*.json
+
+# Editör ayarları
+.vscode/
+.idea/
