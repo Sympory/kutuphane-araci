@@ -10,7 +10,15 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from kutuphane.cekirdek import geciken_oduncler, odunc_cezasi, odunc_gecikmesi, uye_toplam_ceza
+from kutuphane.cekirdek import (
+    geciken_oduncler,
+    iade_edilmemis_oduncler,
+    istatistik,
+    kitap_ara,
+    odunc_cezasi,
+    odunc_gecikmesi,
+    uye_toplam_ceza,
+)
 from kutuphane.model import Kutuphane, Odunc
 
 
@@ -81,6 +89,42 @@ def metin_rapor(kutuphane: Kutuphane, bugun: date) -> str:
     for uye_id, ceza in cezalar.items():
         parcalar.append(f"  {uye_id:<4} {kutuphane.uye_adi(uye_id):<22} {ceza:>8} TL")
     parcalar.append(f"  Genel toplam: {sum(cezalar.values(), Decimal('0.00'))} TL")
+    return "\n".join(parcalar)
+
+
+def istatistik_metni(kutuphane: Kutuphane, bugun: date) -> str:
+    """Ek özellik: geciken ödünç istatistiklerini okunur metin olarak döndürür."""
+    ozet = istatistik(kutuphane.oduncler, bugun)
+    if ozet.en_cok_geciken_uye is None:
+        return f"İstatistik — {bugun.isoformat()}\n  Geciken ödünç yok."
+    return "\n".join(
+        [
+            f"İstatistik — {bugun.isoformat()}",
+            f"  Geciken ödünç sayısı : {ozet.geciken_sayisi}",
+            f"  Ortalama gecikme     : {ozet.ortalama_gecikme} gün",
+            f"  En çok geciken üye   : {kutuphane.uye_adi(ozet.en_cok_geciken_uye)}"
+            f" ({ozet.en_cok_geciken_uye})",
+            f"  Toplam ceza          : {ozet.toplam_ceza} TL",
+        ]
+    )
+
+
+def arama_metni(kutuphane: Kutuphane, aranan: str, bugun: date) -> str:
+    """Ek özellik: başlığa göre bulunan kitapları ve şu an kimde olduklarını listeler."""
+    bulunanlar = kitap_ara(list(kutuphane.kitaplar.values()), aranan)
+    if not bulunanlar:
+        return f"'{aranan}' ile eşleşen kitap bulunamadı."
+    parcalar = [f"'{aranan}' için {len(bulunanlar)} kitap bulundu:"]
+    for kitap in bulunanlar:
+        parcalar.append(f"  {kitap.kitap_id:<4} {kitap.etiket()}")
+        acik_oduncler = iade_edilmemis_oduncler(kitap.kitap_id, kutuphane.oduncler)
+        if not acik_oduncler:
+            parcalar.append("       rafta")
+        for odunc in acik_oduncler:
+            parcalar.append(
+                f"       {kutuphane.uye_adi(odunc.uye_id)} üyesinde"
+                f" ({odunc.odunc_id}, {odunc.gun_sayisi(bugun)} gündür)"
+            )
     return "\n".join(parcalar)
 
 

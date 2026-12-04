@@ -11,7 +11,14 @@ from pathlib import Path
 
 from kutuphane.hatalar import KutuphaneHatasi
 from kutuphane.model import Kutuphane
-from kutuphane.rapor import json_rapor, json_yaz, metin_rapor, uye_ceza_metni
+from kutuphane.rapor import (
+    arama_metni,
+    istatistik_metni,
+    json_rapor,
+    json_yaz,
+    metin_rapor,
+    uye_ceza_metni,
+)
 from kutuphane.veri import verileri_yukle
 
 
@@ -38,6 +45,10 @@ def parser_olustur() -> argparse.ArgumentParser:
     )
     komut.add_argument("--ceza", metavar="UYE_ID", help="bir üyenin toplam cezasını gösterir")
     komut.add_argument("--json", metavar="DOSYA", type=Path, help="JSON rapor dosyası yazar")
+    komut.add_argument(
+        "--istatistik", action="store_true", help="ortalama gecikme, en çok geciken üye vb."
+    )
+    komut.add_argument("--ara", metavar="METIN", help="kitap başlığında arar, kimde olduğunu gösterir")
     parser.add_argument(
         "--veri",
         metavar="KLASOR",
@@ -89,6 +100,10 @@ def main(argv: list[str] | None = None) -> int:
         elif argumanlar.json is not None:
             json_yaz(json_rapor(kutuphane, bugun), argumanlar.json)
             print(f"JSON rapor yazıldı: {argumanlar.json}")
+        elif argumanlar.istatistik:
+            print(istatistik_metni(kutuphane, bugun))
+        elif argumanlar.ara is not None:
+            print(arama_metni(kutuphane, argumanlar.ara, bugun))
         else:
             parser_olustur().print_help()  # Faz 6'da burada menü açılacak
     except (KutuphaneHatasi, ValueError) as hata:

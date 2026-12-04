@@ -6,13 +6,16 @@ from decimal import Decimal
 import pytest
 
 from kutuphane.cekirdek import (
+    Istatistik,
     ceza_hesapla,
     gecikme_gunu,
     geciken_oduncler,
+    istatistik,
+    kitap_ara,
     odunc_gecikmesi,
     uye_toplam_ceza,
 )
-from kutuphane.model import Odunc
+from kutuphane.model import Kitap, Odunc
 
 BUGUN = date(2026, 12, 4)
 
@@ -95,3 +98,46 @@ def test_uye_toplam_ceza(
 ) -> None:
     """Üyenin bütün ödünçlerindeki cezalar toplanır."""
     assert uye_toplam_ceza(uye_id, ornek_oduncler, bugun) == beklenen
+
+
+def test_istatistik(ornek_oduncler: list[Odunc], bugun: date) -> None:
+    """Gecikmeler 19 ve 10 gün: ortalama 14.50, en çok geciken U01, toplam 72.50 TL."""
+    assert istatistik(ornek_oduncler, bugun) == Istatistik(
+        geciken_sayisi=2,
+        ortalama_gecikme=Decimal("14.50"),
+        en_cok_geciken_uye="U01",
+        toplam_ceza=Decimal("72.50"),
+    )
+
+
+@pytest.mark.parametrize("secilenler", [[], [2, 3]])  # hiç ödünç yok / hiçbiri gecikmemiş
+def test_istatistik_geciken_yoksa(
+    ornek_oduncler: list[Odunc], bugun: date, secilenler: list[int]
+) -> None:
+    """Geciken yoksa sıfıra bölme hatası yerine sıfır değerli özet döner."""
+    oduncler = [ornek_oduncler[i] for i in secilenler]
+    assert istatistik(oduncler, bugun) == Istatistik(0, Decimal("0.00"), None, Decimal("0.00"))
+
+
+KITAPLAR = [
+    Kitap("K01", "Kürk Mantolu Madonna", "Sabahattin Ali", 1943),
+    Kitap("K02", "İnce Memed", "Yaşar Kemal", 1955),
+    Kitap("K03", "Suç ve Ceza", "Fyodor Dostoyevski", 1866),
+]
+
+
+@pytest.mark.parametrize(
+    ("aranan", "beklenen_idler"),
+    [
+        ("kürk", ["K01"]),
+        ("KURK", ["K01"]),      # büyük harf ve ü yerine u
+        ("ince", ["K02"]),      # başlıktaki büyük İ
+        ("İNCE", ["K02"]),
+        ("  suç ", ["K03"]),    # baştaki/sondaki boşluk
+        ("e", ["K02", "K03"]),  # birden çok sonuç, liste sırası korunur
+        ("harry", []),
+    ],
+)
+def test_kitap_ara(aranan: str, beklenen_idler: list[str]) -> None:
+    """Arama büyük/küçük harf ve Türkçe karakter farkı gözetmez."""
+    assert [k.kitap_id for k in kitap_ara(KITAPLAR, aranan)] == beklenen_idler
