@@ -219,7 +219,7 @@ Tek ek özellik yerine üçünü birden yaptım: istatistik yöneticiye genel du
 En çok istatistik hesabında zorlandım.
 
 ### Tekrar yapsam
-Baştan yapsam yine aynı şekilde yapardım.
+Baştan yapsam yine aynı şekilde yapardım.(Yaptıklarımdan pişman deilim aklım hala yapamadıklarımda :)
 
 ## Yapay Zekâ Kullanımı
 
