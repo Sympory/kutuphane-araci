@@ -1,5 +1,12 @@
 # Savunma Notları (kişisel çalışma notu — README'ye kopyalanmaz)
 
+## Karar kaydı (README'deki YZ bölümü için ham malzeme)
+
+| Karar | YZ'nin önerisi | Benim seçimim | Kısa gerekçe |
+|---|---|---|---|
+| 3 — dataclass mı klasik sınıf mı | (a) dataclass | (a) dataclass | Tekrarlayan `__init__` yok, `frozen` ile kayıtlar değiştirilemez |
+| 1 — iade edilmiş kitapta gecikme | (b) iade tarihine göre | (b) iade tarihine göre | Teslim edilmiş kitabın cezası her gün artmamalı |
+
 ## Faz 0 — İskelet
 
 ### `kutuphane/__init__.py`
@@ -52,3 +59,26 @@
   **C:** Sonuç aynı; dataclass `__init__`, `__repr__`, `__eq__`'yu benim yerime üretir. Elle yazsaydım üç sınıf için aynı atama satırlarını tekrar tekrar yazmam gerekirdi.
 - **S:** `iade_edildi_mi` neden `return self.iade_tarihi is not None`?
   **C:** `None` kontrolü `is` ile yapılır, çünkü `None` tek bir nesnedir. İade tarihi varsa kitap iade edilmiştir.
+
+---
+
+## Faz 2 — Çekirdek (`kutuphane/cekirdek.py`) ve testler
+
+- **Saf fonksiyonlar:** dosya okumaz, `print` etmez, `date.today()` çağırmaz. Aynı girdiye her zaman aynı çıktıyı verir; bu yüzden testte sonucu kesin olarak bilebilirim.
+- **Sabitler** dosyanın başında: `GUN_LIMITI = 14`, `GUNLUK_CEZA = Decimal("2.50")`, `KURUS = Decimal("0.01")`. Kural değişirse tek yerden değişir.
+- `gecikme_gunu`: `max(0, (bugun - alis).days - limit)`. `max(0, ...)` sayesinde 14 günden az geçtiyse negatif değil 0 çıkar. Alış bugünden sonraysa `ValueError`.
+- `ceza_hesapla`: `gecikme * gunluk` → `Decimal`; `.quantize(KURUS, rounding=ROUND_HALF_UP)` ile tam 2 ondalığa yuvarlanır (0 gecikme de `0.00` olur).
+- **Karar 1-b** `odunc_gecikmesi` içinde: iade tarihi varsa bitiş = iade tarihi, yoksa bitiş = bugün. Diğer fonksiyonlar (`odunc_cezasi`, `geciken_oduncler`, `uye_toplam_ceza`) hep bunu kullanır; kural tek yerde.
+- `geciken_oduncler`: cezası olan bütün ödünçler — gecikmeli iade edilmiş olanlar da dahil, çünkü onların da ödenecek cezası var. Böylece listenin toplamı üye cezalarıyla tutarlı.
+- `uye_toplam_ceza`: `Decimal("0.00")` ile başlar, üyenin ödünçlerinin cezasını ekler. Hiç ödüncü olmayan üye için `0.00`.
+- **Testler:** `conftest.py`'deki `bugun` ve `ornek_oduncler` fixture'ları birçok testte ortak kullanılır. `parametrize` aynı testi farklı girdilerle çalıştırır (sınır değerler: 14 ve 15 gün). `pytest.raises` hatanın gerçekten fırladığını doğrular.
+
+### Hocanın sorabileceği sorular
+- **S:** Neden `Decimal("2.50")` da `Decimal(2.50)` değil?
+  **C:** `2.50` yazınca önce float oluşur; float ikilik sistemde bazı ondalıkları tam tutamaz (`0.1` gibi). `Decimal(0.1)` → `0.1000000000000000055...`. String verince sayı tam olarak yazdığım gibi saklanır. (2.50 tesadüfen tam temsil edilir ama kural olarak hep string kullanırım.)
+- **S:** `quantize` ve `ROUND_HALF_UP` ne yapar?
+  **C:** `quantize(Decimal("0.01"))` sayıyı 2 ondalık basamağa getirir. `ROUND_HALF_UP` okulda öğrendiğimiz yuvarlama: 5 ve üstü yukarı (`2.345` → `2.35`). Python'un varsayılanı "bankacı yuvarlaması"dır (çifte yuvarlar), para için bunu istemedim.
+- **S:** `bugun` neden parametre?
+  **C:** Fonksiyon içinde `date.today()` olsaydı sonuç her gün değişirdi ve test yazamazdım. Parametre olunca testte sabit tarih veriyorum, CLI'de ise `--bugun` ile demo tarihi seçilebiliyor.
+- **S:** `parametrize` ne işe yarıyor?
+  **C:** Aynı test fonksiyonunu listedeki her girdi–beklenen çifti için ayrı test olarak çalıştırır. Kod tekrarı olmadan sınır değerleri (14, 15 gün) tek tek denerim; biri bozulursa hangisi olduğu görünür.
