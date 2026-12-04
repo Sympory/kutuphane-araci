@@ -22,6 +22,7 @@ Komutlar depo kök klasöründen çalıştırılır (`veri/` klasörü varsayıl
 | `python -m kutuphane --json rapor.json` | JSON rapor dosyası yazar |
 | `python -m kutuphane --istatistik` | Ek özellik: ortalama gecikme, en çok geciken üye, toplam ceza |
 | `python -m kutuphane --ara kurk` | Ek özellik: kitap başlığında arar, kitabın kimde olduğunu gösterir |
+| `python -m kutuphane --web` | Ek: web panelini başlatır → tarayıcıda `http://127.0.0.1:8000` (`--port` ile değiştirilebilir, Ctrl+C ile durur) |
 | `python -m pytest -q` | Testleri çalıştırır |
 
 Ortak seçenekler:
@@ -87,12 +88,14 @@ kutuphane/
   rapor.py       metin ve JSON rapor üretimi
   cli.py         argparse komutları ve çıkış kodları
   menu.py        etkileşimli menü döngüsü
+  web.py         tarayıcı paneli (yalnızca standart kütüphane: http.server)
+  static/        web panelinin stil dosyası
   hatalar.py     projeye özel istisnalar
 veri/            örnek CSV dosyaları
 tests/           pytest testleri
 ```
 
-Bağımlılık yönü tek yönlüdür: `cli / menu → rapor / veri → cekirdek → model`. `cekirdek.py` dosya okumaz, ekrana yazmaz ve bugünün tarihini kendisi almaz; yalnızca parametre alıp değer döndürür. Bugünün tarihi programda yalnızca `cli.py` içinde alınır.
+Bağımlılık yönü tek yönlüdür: `cli / menu / web → rapor / veri → cekirdek → model`. `cekirdek.py` dosya okumaz, ekrana yazmaz ve bugünün tarihini kendisi almaz; yalnızca parametre alıp değer döndürür. Bugünün tarihi programda yalnızca `cli.py` içinde alınır.
 
 ## Haftaların projedeki karşılığı
 
@@ -108,7 +111,7 @@ Bağımlılık yönü tek yönlüdür: `cli / menu → rapor / veri → cekirdek
 
 ## Ek özellik
 
-`--istatistik` geciken ödünçlerin ortalama gecikme gününü, en çok geciken üyeyi ve toplam cezayı gösterir; `--ara` ise kitap başlığında büyük/küçük harf ve Türkçe karakter farkı gözetmeden arama yapıp kitabın kimde olduğunu listeler (ikisi de menüde de var).
+`--istatistik` geciken ödünçlerin ortalama gecikme gününü, en çok geciken üyeyi ve toplam cezayı gösterir; `--ara` ise kitap başlığında büyük/küçük harf ve Türkçe karakter farkı gözetmeden arama yapıp kitabın kimde olduğunu listeler (ikisi de menüde de var). Ayrıca `--web` ile aynı raporlar, özet sayılar, üye cezası sorgusu ve kitap araması tarayıcıda tek sayfalık bir panelde gösterilir; dış kütüphane kullanılmadan Python'un `http.server` modülüyle sunulur.
 
 ## Tasarım Günlüğü
 

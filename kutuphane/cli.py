@@ -21,6 +21,7 @@ from kutuphane.rapor import (
     uye_ceza_metni,
 )
 from kutuphane.veri import verileri_yukle
+from kutuphane.web import web_baslat
 
 
 def tarih_argumani(metin: str) -> date:
@@ -50,6 +51,10 @@ def parser_olustur() -> argparse.ArgumentParser:
         "--istatistik", action="store_true", help="ortalama gecikme, en çok geciken üye vb."
     )
     komut.add_argument("--ara", metavar="METIN", help="kitap başlığında arar, kimde olduğunu gösterir")
+    komut.add_argument("--web", action="store_true", help="tarayıcıda açılan web panelini başlatır")
+    parser.add_argument(
+        "--port", type=int, default=8000, help="--web için port numarası (varsayılan: 8000)"
+    )
     parser.add_argument(
         "--veri",
         metavar="KLASOR",
@@ -104,6 +109,8 @@ def main(argv: list[str] | None = None) -> int:
             print(istatistik_metni(kutuphane, bugun))
         elif argumanlar.ara is not None:
             print(arama_metni(kutuphane, argumanlar.ara, bugun))
+        elif argumanlar.web:
+            return web_baslat(kutuphane, bugun, argumanlar.port)
         else:
             return menu_calistir(kutuphane, bugun)
     except (KutuphaneHatasi, ValueError) as hata:

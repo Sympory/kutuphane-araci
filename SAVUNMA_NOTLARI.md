@@ -189,6 +189,26 @@
 
 ---
 
+## Ek — Web paneli (`kutuphane/web.py`, `web-arayuz` dalı)
+
+- **Dış bağımlılık yok:** Python'un kendi `http.server` modülü. `ThreadingHTTPServer` her isteği ayrı iş parçacığında karşılar.
+- **Yalnızca `127.0.0.1`:** sunucu sadece bu bilgisayardan açılabilir; ağdaki başkaları erişemez.
+- **Arayüz katmanı:** menü gibi; hesap yapmaz, `cekirdek`/`rapor` fonksiyonlarını çağırıp HTML'e döker. `sayfa(...)` saf fonksiyon → HTML metnini döndürür, testte doğrudan kontrol ediliyor.
+- **`IstekIsleyici.do_GET`:** adrese bakar → `/` sayfa, `/base.css` stil, `/rapor.json` JSON, diğerleri 404. Formlar `GET` ile gönderilir: `/?uye=U01&ara=kurk`; `parse_qs` bu sorguyu sözlüğe çevirir.
+- **`partial(IstekIsleyici, kutuphane, bugun)`:** sunucu her istek için işleyici sınıfından nesne oluşturur ama `kutuphane`'yi bilmez. `partial` ilk iki argümanı önceden doldurur. `BaseHTTPRequestHandler` isteği kendi `__init__`'inde işlediği için `self.kutuphane` atamasını `super().__init__`'ten ÖNCE yapıyorum.
+- **`html.escape`:** kullanıcının forma yazdığı her şey kaçışlanır; `<script>` yazılırsa sayfada kod olarak çalışmaz (XSS önlemi). Testi var.
+- **Tasarım:** Sympory UI (`static/base.css`); açık/koyu tema, mobil uyumlu. Tutarlar Türkçe yazımla (`242,50 TL`) — yalnızca gösterimde; hesap yine Decimal.
+
+### Hocanın sorabileceği sorular
+- **S:** Sunucu hangi tarihe göre hesaplıyor?
+  **C:** CLI ile aynı: `--bugun` verildiyse o, yoksa bugün. Tarih sunucu başlarken bir kez belirleniyor ve `partial` ile işleyiciye veriliyor.
+- **S:** Neden `escape` kullandın?
+  **C:** Kullanıcı girdisi HTML'in içine yazılıyor; kaçışlanmasa biri `<script>` yazarak sayfada kod çalıştırabilirdi.
+- **S:** Testte sunucuyu nasıl çalıştırdın?
+  **C:** Port 0 verince işletim sistemi boş bir port seçiyor; sunucuyu arka plan iş parçacığında başlatıp `urllib` ile istek atıyorum, test bitince `shutdown()`.
+
+---
+
 ## Faz 6 — Menü (`kutuphane/menu.py`, `tests/test_menu.py`)
 
 - **`while True` döngüsü:** menüyü göster → `input` → seçime göre işlem → başa dön. Tek çıkış `0` (veya Ctrl+C / girdi sonu).
