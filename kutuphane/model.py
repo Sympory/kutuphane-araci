@@ -42,6 +42,14 @@ class Odunc:
     alis_tarihi: date
     iade_tarihi: date | None = None
 
+    def __post_init__(self) -> None:
+        """İade tarihi alış tarihinden önceyse geçersiz kaydı hiç oluşturmaz."""
+        if self.iade_tarihi is not None and self.iade_tarihi < self.alis_tarihi:
+            raise ValueError(
+                f"iade tarihi ({self.iade_tarihi}) alış tarihinden "
+                f"({self.alis_tarihi}) önce olamaz"
+            )
+
     def iade_edildi_mi(self) -> bool:
         """Kitap iade edildiyse True, hâlâ üyedeyse False döndürür."""
         return self.iade_tarihi is not None

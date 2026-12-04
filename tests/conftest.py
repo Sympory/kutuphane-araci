@@ -1,10 +1,24 @@
 """Testlerde ortak kullanılan fixture'lar (örnek nesneler, geçici CSV dosyaları)."""
 
+from collections.abc import Callable
 from datetime import date
+from pathlib import Path
 
 import pytest
 
 from kutuphane.model import Odunc
+
+
+@pytest.fixture
+def csv_yaz(tmp_path: Path) -> Callable[[str, list[str]], Path]:
+    """Geçici klasöre satırlardan bir CSV dosyası yazan yardımcı fonksiyon döndürür."""
+
+    def yaz(ad: str, satirlar: list[str]) -> Path:
+        yol = tmp_path / ad
+        yol.write_text("\n".join(satirlar) + "\n", encoding="utf-8")
+        return yol
+
+    return yaz
 
 
 @pytest.fixture

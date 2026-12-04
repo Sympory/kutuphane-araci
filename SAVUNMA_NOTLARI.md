@@ -6,6 +6,8 @@
 |---|---|---|---|
 | 3 — dataclass mı klasik sınıf mı | (a) dataclass | (a) dataclass | Tekrarlayan `__init__` yok, `frozen` ile kayıtlar değiştirilemez |
 | 1 — iade edilmiş kitapta gecikme | (b) iade tarihine göre | (b) iade tarihine göre | Teslim edilmiş kitabın cezası her gün artmamalı |
+| 2 — kayıtlı olmayan üye/kitap ID'li ödünç | (a) bozuk sayıp atla | **(b) yükle + uyarı** ⟵ öneriyi reddettim | Gerekçeni kendi cümlenle yaz (örn. veri kaybolmasın, kütüphaneci üye kaydını sonradan düzeltebilir) |
+| 4 — satır doğrulama | (a) her model için ayrı fonksiyon | **(b) genel `ayristir(satir, sema)`** ⟵ öneriyi reddettim | Gerekçeni kendi cümlenle yaz (örn. üç kez aynı kontrol kodu yazılmasın, yeni sütun = şemaya bir satır) |
 
 ## Faz 0 — İskelet
 
@@ -82,3 +84,36 @@
   **C:** Fonksiyon içinde `date.today()` olsaydı sonuç her gün değişirdi ve test yazamazdım. Parametre olunca testte sabit tarih veriyorum, CLI'de ise `--bugun` ile demo tarihi seçilebiliyor.
 - **S:** `parametrize` ne işe yarıyor?
   **C:** Aynı test fonksiyonunu listedeki her girdi–beklenen çifti için ayrı test olarak çalıştırır. Kod tekrarı olmadan sınır değerleri (14, 15 gün) tek tek denerim; biri bozulursa hangisi olduğu görünür.
+
+---
+
+## Faz 3 — Veri katmanı (`hatalar.py`, `veri.py`, `veri/*.csv`)
+
+### `hatalar.py`
+- `KutuphaneHatasi` taban sınıf; `VeriDosyasiBulunamadi` ve `BaslikHatasi` ondan türer. CLI tek `except KutuphaneHatasi` ile hepsini yakalar.
+- Mesajı `__init__` içinde kuruyorum (`super().__init__(mesaj)`), böylece hatayı fırlatan yer sadece yolu verir, metni her yerde aynı olur.
+
+### `veri.py`
+- **Şema (Karar 4-b):** `ODUNC_SEMASI = {"alis_tarihi": tarih, ...}` → "sütun adı → dönüştürücü fonksiyon". Fonksiyonlar Python'da değer gibi sözlüğe konabilir; `donustur(ham)` diye çağırıyorum.
+- **Dönüştürücüler:** `metin` (boşsa hata), `tarih` (`date.fromisoformat`), `bos_olabilir_tarih` (boş → `None`), `tam_sayi`. Hepsi sorun olursa `ValueError` fırlatır.
+- **`ayristir`:** şemadaki her sütunu satırdan alır, `strip()` ile boşlukları siler, dönüştürür. Eksik sütun → `DictReader` o değeri `None` yapar → "sütun eksik". Fazla sütun → `DictReader` fazlalığı `None` anahtarına koyar → "fazla sütun".
+- **`Sinif(**alanlar)`:** sözlüğü anahtar=değer argümanlarına açar. Sütun adları dataclass alan adlarıyla aynı olduğu için `Odunc(odunc_id=..., uye_id=..., ...)` çağrısına dönüşür.
+- **Bozuk satır nasıl sayılıyor:** `csv_oku` içindeki `try/except ValueError`. Hata olursa satır listeye eklenmez, `atlama_nedenleri`'ne "satır N: neden" yazılır. `atlanan` ayrı bir sayaç değil, `len(atlama_nedenleri)` döndüren `@property`; iki ayrı değer tutup tutarsız kalma riski yok.
+- **Satır numarası `start=2`:** 1. satır başlık; kullanıcı dosyayı açınca aynı satırı bulsun.
+- **`Odunc.__post_init__`:** iade tarihi alıştan önceyse nesne hiç oluşmaz (`ValueError`) → aynı `except` ile atlanır. Kural modelin kendisinde, her yerden korunuyor.
+- **Karar 2-b:** `sahipsiz_odunc_uyarilari` U99 gibi kayıtsız üyeli ödünçleri atlamaz, uyarı metni üretir.
+- **`encoding="utf-8-sig"`:** Türkçe karakterler için UTF-8; `-sig` ayrıca Excel'in kaydettiği dosyalardaki görünmez BOM işaretini siler (yoksa ilk başlık `﻿uye_id` okunup başlık hatası verirdi). `newline=""` csv modülünün istediği ayar.
+- **`raise ... from None`:** Python'un İngilizce hata mesajını ("month must be in 1..12") gizleyip yerine Türkçe mesaj koyar.
+
+### Örnek veri (`veri/odunc.csv`)
+- 15 geçerli ödünç + 4 bilerek bozuk satır (satır 17–20: hatalı tarih, boş üye, eksik sütun, iade alıştan önce) + 1 kayıtsız üye (U99, uyarıyla yüklenir).
+
+### Hocanın sorabileceği sorular
+- **S:** Bozuk satır nasıl tespit ediliyor, sayaç nerede artıyor?
+  **C:** `ayristir` veya `Odunc.__post_init__` `ValueError` fırlatır; `csv_oku`'daki `except ValueError` satırı atlar ve `atlama_nedenleri`'ne ekler. Sayı = o listenin uzunluğu.
+- **S:** Bozuk satırda neden programı durdurmuyorsun?
+  **C:** Tek bir hatalı satır yüzünden bütün raporun çıkmaması kullanıcı için kötü. Atlıyorum ama sessizce değil: kaç satır ve neden atlandığı gösteriliyor.
+- **S:** Dosya yoksa neden atlamıyorsun da hata fırlatıyorsun?
+  **C:** Satır hatası yerel bir sorun, dosya yokluğu ise bütün veriyi etkiler; devam etmenin anlamı yok. Bu yüzden özel istisna fırlatıp CLI'de anlaşılır mesajla çıkıyorum.
+- **S:** `**alanlar` ne yapıyor?
+  **C:** Sözlüğü fonksiyona isimli argüman olarak açar: `{"ad": "Ayşe"}` → `ad="Ayşe"`.
